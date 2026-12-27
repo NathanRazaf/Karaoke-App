@@ -11,8 +11,6 @@ import cookieUtils from "../utils/cookieUtils.js";
 
 
 
-
-
 // Alert component for non-critical errors
 function ErrorAlert({ message, onDismiss }) {
     if (!message) return null;
@@ -26,13 +24,48 @@ function ErrorAlert({ message, onDismiss }) {
     );
 }
 
+// A shared link leads straight here, so new guests haven't given their name yet
+function NameForm({ onSubmit }) {
+    const [name, setName] = useState('');
+
+    const handleSubmit = (e) => {
+        e.preventDefault();
+        if (name.trim()) onSubmit(name.trim());
+    };
+
+    return (
+        <div className="min-vh-100 d-flex align-items-center justify-content-center px-3">
+            <form className="card shadow w-100" style={{ maxWidth: '400px' }} onSubmit={handleSubmit}>
+                <div className="card-body p-4">
+                    <h1 className="h3 mb-3">🎤 You're invited to sing!</h1>
+                    <label className="form-label" htmlFor="guestName">What's your name?</label>
+                    <input
+                        type="text"
+                        className="form-control form-control-lg"
+                        id="guestName"
+                        autoComplete="nickname"
+                        autoFocus
+                        maxLength={50}
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                    />
+                    <div className="form-text mb-3">Shown next to the songs you add</div>
+                    <button type="submit" className="btn btn-primary btn-lg w-100" disabled={!name.trim()}>
+                        Join session
+                    </button>
+                </div>
+            </form>
+        </div>
+    );
+}
+
 function KaraokePage() {
     const { code } = useParams();
     const navigate = useNavigate();
-    const username = cookieUtils.get('karaokeUsername');
+    const [username, setUsername] = useState(() => cookieUtils.get('karaokeUsername'));
     const [karaokeSession, setKaraokeSession] = useState(null);
-    const [loading, setLoading] = useState(Boolean(username));
-    const [criticalError, setCriticalError] = useState(username ? null : 'Please set your username on the home page first');
+    const [loading, setLoading] = useState(true);
+    const [criticalError, setCriticalError] = useState(null);
     const [alertMessage, setAlertMessage] = useState('');
     const [showAddForm, setShowAddForm] = useState(false);
     const sessionIdKey = `karaokeSessionId_${code}`;
@@ -197,6 +230,13 @@ function KaraokePage() {
             showActionError(err, 'Failed to delete song. Please try again.');
         }
     };
+
+    if (!username) {
+        return <NameForm onSubmit={(name) => {
+            cookieUtils.set('karaokeUsername', name);
+            setUsername(name);
+        }} />;
+    }
 
     if (loading) {
         return (
