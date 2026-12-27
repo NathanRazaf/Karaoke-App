@@ -1,6 +1,6 @@
 import './App.css'
 import 'bootstrap/dist/css/bootstrap.min.css';
-import {BrowserRouter, Routes, Route, Navigate} from "react-router-dom";
+import {BrowserRouter, Routes, Route, Navigate} from "react-router";
 import HomePage from "./pages/HomePage.jsx";
 import KaraokeCodePage from "./pages/KaraokeCodePage.jsx";
 import KaraokePage from "./pages/KaraokePage.jsx";

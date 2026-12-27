@@ -1,18 +1,10 @@
-import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState } from 'react';
+import { useNavigate } from 'react-router';
 import cookieUtils from "../utils/cookieUtils.js";
 
 function HomePage() {
-    const [username, setUsername] = useState('');
+    const [username, setUsername] = useState(() => cookieUtils.get('karaokeUsername') ?? '');
     const navigate = useNavigate();
-
-    // Load username from cookies on component mount
-    useEffect(() => {
-        const savedUsername = cookieUtils.get('karaokeUsername');
-        if (savedUsername) {
-            setUsername(savedUsername);
-        }
-    }, []);
 
     const handleUsernameChange = (e) => {
         const newUsername = e.target.value;

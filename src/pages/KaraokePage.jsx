@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router';
 import KaraokeItem from '../components/KaraokePage/KaraokeItem.jsx';
 import { getSessionByCode } from "../api/karaokeRoutes.js";
 import { createKaraokeItem, deleteKaraokeItem, toggleKaraokeItemCompletion } from "../api/karaokeItemRoutes.js";
@@ -29,33 +29,21 @@ function ErrorAlert({ message, onDismiss }) {
 function KaraokePage() {
     const { code } = useParams();
     const navigate = useNavigate();
+    const username = cookieUtils.get('karaokeUsername');
     const [karaokeSession, setKaraokeSession] = useState(null);
-    const [loading, setLoading] = useState(true);
-    const [criticalError, setCriticalError] = useState(null);
+    const [loading, setLoading] = useState(Boolean(username));
+    const [criticalError, setCriticalError] = useState(username ? null : 'Please set your username on the home page first');
     const [alertMessage, setAlertMessage] = useState('');
     const [showAddForm, setShowAddForm] = useState(false);
-    const [isAdmin, setIsAdmin] = useState(false);
+    const [isAdmin, setIsAdmin] = useState(() => cookieUtils.get(`karaokeAdmin_${code}`) === 'true');
     const [showAdminLogin, setShowAdminLogin] = useState(false);
     const [adminPassword, setAdminPassword] = useState('');
     const [adminError, setAdminError] = useState('');
     const [showCompletedSongs, setShowCompletedSongs] = useState(false);
     const [newItem, setNewItem] = useState({ title: '', artist: '' });
 
-    const username = cookieUtils.get('karaokeUsername');
-
-    // Load admin status and check username
-    useEffect(() => {
-        if (!username) {
-            setCriticalError('Please set your username on the home page first');
-            return;
-        }
-        const wasAdmin = cookieUtils.get(`karaokeAdmin_${code}`);
-        if (wasAdmin === 'true') setIsAdmin(true);
-    }, [code, username]);
-
     // Fetch session data
     const fetchData = async (silentUpdate = false) => {
-        if (!silentUpdate) setLoading(true);
         try {
             const response = await getSessionByCode(code);
             if (!response.data) {
@@ -78,6 +66,7 @@ function KaraokePage() {
     };
 
     useEffect(() => {
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- state is only set after the fetch resolves
         if (code && username) fetchData();
     }, [code, username]);
 
@@ -113,6 +102,7 @@ function KaraokePage() {
                 newItem.title,
                 newItem.artist
             );
+            setLoading(true);
             await fetchData();
             setNewItem({ title: '', artist: '' });
             setShowAddForm(false);

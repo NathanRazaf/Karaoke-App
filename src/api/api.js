@@ -1,5 +1,4 @@
-// export const API_BASE_URL = 'http://127.0.0.1:5000/api';
-export const API_BASE_URL = 'https://karaoke-app-backend-v2-production.up.railway.app/api';
+export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:5000/api';
 
 export class ApiError extends Error {
     constructor(message, statusCode, serverMessage) {
