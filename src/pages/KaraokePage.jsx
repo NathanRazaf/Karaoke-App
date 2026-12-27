@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router';
 import KaraokeItem from '../components/KaraokePage/KaraokeItem.jsx';
-import { getSessionByCode, loginAsAdmin } from "../api/karaokeRoutes.js";
+import { getSession, getSessionByCode, loginAsAdmin } from "../api/karaokeRoutes.js";
 import { createKaraokeItem, deleteKaraokeItem, toggleKaraokeItemCompletion } from "../api/karaokeItemRoutes.js";
 import { ApiError } from "../api/api.js";
 import SessionHeader from "../components/KaraokePage/SessionHeader.jsx";
@@ -35,6 +35,7 @@ function KaraokePage() {
     const [criticalError, setCriticalError] = useState(username ? null : 'Please set your username on the home page first');
     const [alertMessage, setAlertMessage] = useState('');
     const [showAddForm, setShowAddForm] = useState(false);
+    const sessionIdKey = `karaokeSessionId_${code}`;
     const tokenKey = `karaokeAdminToken_${code}`;
     const [adminToken, setAdminToken] = useState(() => localStorage.getItem(tokenKey));
     const isAdmin = Boolean(adminToken);
@@ -44,10 +45,27 @@ function KaraokePage() {
     const [showCompletedSongs, setShowCompletedSongs] = useState(false);
     const [newItem, setNewItem] = useState({ title: '', artist: '' });
 
+    // Wrong codes are limited per network, so the code is only used to get in.
+    // After that the session ID is used, including when the page is reloaded.
+    const loadSession = async (silentUpdate) => {
+        const knownId = localStorage.getItem(sessionIdKey);
+        if (knownId) {
+            try {
+                return await getSession(knownId);
+            } catch (err) {
+                if (silentUpdate || err.statusCode !== 404) throw err;
+                localStorage.removeItem(sessionIdKey); // an older session that had the same code
+            }
+        }
+        const response = await getSessionByCode(code);
+        localStorage.setItem(sessionIdKey, response.data._id);
+        return response;
+    };
+
     // Fetch session data
     const fetchData = async (silentUpdate = false) => {
         try {
-            const response = await getSessionByCode(code);
+            const response = await loadSession(silentUpdate);
             if (!response.data) {
                 setCriticalError('Karaoke session not found');
                 return;
@@ -59,7 +77,9 @@ function KaraokePage() {
                 return prevSession;
             });
         } catch (err) {
-            if (!silentUpdate) {
+            if (silentUpdate && err.statusCode === 404) {
+                setCriticalError('This karaoke session has ended');
+            } else if (!silentUpdate) {
                 setCriticalError(err instanceof ApiError ? err.message : 'An unexpected error occurred');
             }
         } finally {
@@ -72,10 +92,12 @@ function KaraokePage() {
         if (code && username) fetchData();
     }, [code, username]);
 
+    const polling = Boolean(karaokeSession) && !criticalError;
     useEffect(() => {
+        if (!polling) return;
         const interval = setInterval(() => fetchData(true), 5000);
         return () => clearInterval(interval);
-    }, [code]);
+    }, [code, polling]);
 
     // Handlers
     const handleAdminLogout = () => {
