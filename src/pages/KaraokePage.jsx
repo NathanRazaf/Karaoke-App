@@ -89,7 +89,9 @@ function KaraokePage() {
             handleAdminLogout();
             setAlertMessage('Your admin login has expired. Please log in again.');
         } else {
-            setAlertMessage(err instanceof ApiError && err.statusCode === 429 ? err.message : fallback);
+            // These explain what the user can do about it
+            const explained = err instanceof ApiError && [400, 404, 429, 503].includes(err.statusCode);
+            setAlertMessage(explained ? err.message : fallback);
         }
     };
 
@@ -111,14 +113,12 @@ function KaraokePage() {
         }
     };
 
-    const handleAddItem = async () => {
-        if (!newItem.title) return;
+    const handleAddItem = async (song) => {
         try {
             await createKaraokeItem(
                 karaokeSession._id,
                 username || 'Anonymous',
-                newItem.title,
-                newItem.artist
+                song
             );
             setLoading(true);
             await fetchData();

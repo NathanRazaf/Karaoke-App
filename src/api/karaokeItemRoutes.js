@@ -11,13 +11,13 @@ export async function getKaraokeItems(sessionId) {
     return handleApiResponse(response);
 }
 
-export async function createKaraokeItem(sessionId, username, title, artist) {
+export async function createKaraokeItem(sessionId, username, song) {
     const response = await fetch(`${API_BASE_URL}/sessions/${sessionId}/items`, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json'
         },
-        body: JSON.stringify({username, title, artist})
+        body: JSON.stringify({username, ...song})
     });
 
     return handleApiResponse(response);
