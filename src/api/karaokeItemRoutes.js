@@ -23,6 +23,12 @@ export async function createKaraokeItem(sessionId, username, song) {
     return handleApiResponse(response);
 }
 
+export async function getSongSuggestions(text) {
+    const response = await fetch(`${API_BASE_URL}/songs/suggestions?q=${encodeURIComponent(text)}`);
+
+    return handleApiResponse(response);
+}
+
 export async function getKaraokeItem(sessionId, itemId) {
     const response = await fetch(`${API_BASE_URL}/sessions/${sessionId}/items/${itemId}`, {
         method: 'GET',
