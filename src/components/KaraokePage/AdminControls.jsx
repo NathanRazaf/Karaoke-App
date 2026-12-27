@@ -1,6 +1,4 @@
-import cookieUtils from "../../utils/cookieUtils.js";
-
-function AdminControls({ isAdmin, setIsAdmin, setShowAdminLogin, code }) {
+function AdminControls({ isAdmin, onLogout, setShowAdminLogin }) {
     return (
         <div className="d-flex gap-2 flex-wrap">
             {!isAdmin && (
@@ -15,10 +13,7 @@ function AdminControls({ isAdmin, setIsAdmin, setShowAdminLogin, code }) {
                     </span>
                     <button
                         className="btn btn-sm btn-outline-danger"
-                        onClick={() => {
-                            setIsAdmin(false);
-                            cookieUtils.delete(`karaokeAdmin_${code}`);
-                        }}
+                        onClick={onLogout}
                         title="Logout from admin"
                     >
                         <i className="bi bi-box-arrow-right"></i>

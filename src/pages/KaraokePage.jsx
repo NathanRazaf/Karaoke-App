@@ -1,15 +1,13 @@
-import { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useState, useEffect, useRef } from 'react';
+import { useParams, useNavigate } from 'react-router';
 import KaraokeItem from '../components/KaraokePage/KaraokeItem.jsx';
-import { getSessionByCode } from "../api/karaokeRoutes.js";
-import { createKaraokeItem, deleteKaraokeItem, toggleKaraokeItemCompletion } from "../api/karaokeItemRoutes.js";
-import { ApiError } from "../api/api.js";
+import { getSession, getSessionByCode, loginAsAdmin } from "../api/karaokeRoutes.js";
+import { createKaraokeItem, deleteKaraokeItem, updateKaraokeItem } from "../api/karaokeItemRoutes.js";
+import { ApiError, idFor } from "../api/api.js";
 import SessionHeader from "../components/KaraokePage/SessionHeader.jsx";
 import AddSongForm from "../components/KaraokePage/AddSongForm.jsx";
 import AdminControls from "../components/KaraokePage/AdminControls.jsx";
 import cookieUtils from "../utils/cookieUtils.js";
-
-
 
 
 
@@ -26,38 +24,82 @@ function ErrorAlert({ message, onDismiss }) {
     );
 }
 
+// A shared link leads straight here, so new guests haven't given their name yet
+function NameForm({ onSubmit }) {
+    const [name, setName] = useState('');
+
+    const handleSubmit = (e) => {
+        e.preventDefault();
+        if (name.trim()) onSubmit(name.trim());
+    };
+
+    return (
+        <div className="min-vh-100 d-flex align-items-center justify-content-center px-3">
+            <form className="card shadow w-100" style={{ maxWidth: '400px' }} onSubmit={handleSubmit}>
+                <div className="card-body p-4">
+                    <h1 className="h3 mb-3">🎤 You're invited to sing!</h1>
+                    <label className="form-label" htmlFor="guestName">What's your name?</label>
+                    <input
+                        type="text"
+                        className="form-control form-control-lg"
+                        id="guestName"
+                        autoComplete="nickname"
+                        autoFocus
+                        maxLength={50}
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                    />
+                    <div className="form-text mb-3">Shown next to the songs you add</div>
+                    <button type="submit" className="btn btn-primary btn-lg w-100" disabled={!name.trim()}>
+                        Join session
+                    </button>
+                </div>
+            </form>
+        </div>
+    );
+}
+
 function KaraokePage() {
     const { code } = useParams();
     const navigate = useNavigate();
+    const [username, setUsername] = useState(() => cookieUtils.get('karaokeUsername'));
     const [karaokeSession, setKaraokeSession] = useState(null);
     const [loading, setLoading] = useState(true);
     const [criticalError, setCriticalError] = useState(null);
     const [alertMessage, setAlertMessage] = useState('');
     const [showAddForm, setShowAddForm] = useState(false);
-    const [isAdmin, setIsAdmin] = useState(false);
+    const sessionIdKey = `karaokeSessionId_${code}`;
+    const tokenKey = `karaokeAdminToken_${code}`;
+    const [adminToken, setAdminToken] = useState(() => localStorage.getItem(tokenKey));
+    const isAdmin = Boolean(adminToken);
     const [showAdminLogin, setShowAdminLogin] = useState(false);
     const [adminPassword, setAdminPassword] = useState('');
     const [adminError, setAdminError] = useState('');
     const [showCompletedSongs, setShowCompletedSongs] = useState(false);
     const [newItem, setNewItem] = useState({ title: '', artist: '' });
+    const pendingSong = useRef(null);
 
-    const username = cookieUtils.get('karaokeUsername');
-
-    // Load admin status and check username
-    useEffect(() => {
-        if (!username) {
-            setCriticalError('Please set your username on the home page first');
-            return;
+    // Wrong codes are limited per network, so the code is only used to get in.
+    // After that the session ID is used, including when the page is reloaded.
+    const loadSession = async (silentUpdate) => {
+        const knownId = localStorage.getItem(sessionIdKey);
+        if (knownId) {
+            try {
+                return await getSession(knownId);
+            } catch (err) {
+                if (silentUpdate || err.statusCode !== 404) throw err;
+                localStorage.removeItem(sessionIdKey); // an older session that had the same code
+            }
         }
-        const wasAdmin = cookieUtils.get(`karaokeAdmin_${code}`);
-        if (wasAdmin === 'true') setIsAdmin(true);
-    }, [code, username]);
+        const response = await getSessionByCode(code);
+        localStorage.setItem(sessionIdKey, response.data._id);
+        return response;
+    };
 
     // Fetch session data
     const fetchData = async (silentUpdate = false) => {
-        if (!silentUpdate) setLoading(true);
         try {
-            const response = await getSessionByCode(code);
+            const response = await loadSession(silentUpdate);
             if (!response.data) {
                 setCriticalError('Karaoke session not found');
                 return;
@@ -69,7 +111,9 @@ function KaraokePage() {
                 return prevSession;
             });
         } catch (err) {
-            if (!silentUpdate) {
+            if (silentUpdate && err.statusCode === 404) {
+                setCriticalError('This karaoke session has ended');
+            } else if (!silentUpdate) {
                 setCriticalError(err instanceof ApiError ? err.message : 'An unexpected error occurred');
             }
         } finally {
@@ -78,79 +122,118 @@ function KaraokePage() {
     };
 
     useEffect(() => {
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- state is only set after the fetch resolves
         if (code && username) fetchData();
     }, [code, username]);
 
+    const polling = Boolean(karaokeSession) && !criticalError;
     useEffect(() => {
-        const interval = setInterval(() => fetchData(true), 5000);
-        return () => clearInterval(interval);
-    }, [code]);
+        if (!polling) return;
+        // The next one starts after the last one finished, so they can't pile up on a sleeping server
+        let timer;
+        let stopped = false;
+        const refresh = async () => {
+            await fetchData(true);
+            if (!stopped) timer = setTimeout(refresh, 5000);
+        };
+        timer = setTimeout(refresh, 5000);
+        return () => {
+            stopped = true;
+            clearTimeout(timer);
+        };
+    }, [code, polling]);
 
     // Handlers
-    const handleAdminLogin = (e) => {
+    const handleAdminLogout = () => {
+        localStorage.removeItem(tokenKey);
+        setAdminToken(null);
+    };
+
+    const showActionError = (err, fallback) => {
+        console.log(err);
+        if (err instanceof ApiError && err.statusCode === 401) {
+            handleAdminLogout();
+            setAlertMessage('Your admin login has expired. Please log in again.');
+        } else {
+            // These explain what the user can do about it
+            const explained = err instanceof ApiError && [0, 400, 404, 429, 503].includes(err.statusCode);
+            setAlertMessage(explained ? err.message : fallback);
+        }
+    };
+
+    const handleAdminLogin = async (e) => {
         e.preventDefault();
         if (!adminPassword.trim()) {
             setAdminError('Please enter the admin password');
             return;
         }
-        if (karaokeSession && adminPassword.trim() === karaokeSession.admin_password) {
-            setIsAdmin(true);
+        try {
+            const { data } = await loginAsAdmin(karaokeSession._id, adminPassword.trim());
+            localStorage.setItem(tokenKey, data.token);
+            setAdminToken(data.token);
             setShowAdminLogin(false);
             setAdminError('');
             setAdminPassword('');
-            cookieUtils.set(`karaokeAdmin_${code}`, 'true', 30);
-        } else {
-            setAdminError('Incorrect admin password');
+        } catch (err) {
+            setAdminError(err instanceof ApiError ? err.message : 'Login failed. Please try again.');
         }
     };
 
-    const handleAddItem = async () => {
-        if (!newItem.title) return;
+    const handleAddItem = async (song) => {
+        setAlertMessage('');
         try {
             await createKaraokeItem(
                 karaokeSession._id,
+                idFor(pendingSong, song),
                 username || 'Anonymous',
-                newItem.title,
-                newItem.artist
+                song
             );
+            pendingSong.current = null;
+            setLoading(true);
             await fetchData();
             setNewItem({ title: '', artist: '' });
             setShowAddForm(false);
         } catch (err) {
-            console.log(err);
-            setAlertMessage('Failed to add song. Please try again.');
+            showActionError(err, 'Failed to add song. Please try again.');
         }
     };
 
-    const handleToggleComplete = async (itemId) => {
+    const handleToggleComplete = async (itemId, isCompleted) => {
         if (!isAdmin) return;
         try {
-            await toggleKaraokeItemCompletion(karaokeSession._id, itemId);
+            await updateKaraokeItem(karaokeSession._id, itemId, { is_completed: isCompleted }, adminToken);
             setKaraokeSession(prev => ({
                 ...prev,
                 items: prev.items.map(item =>
-                    item.id === itemId ? { ...item, is_completed: !item.is_completed } : item
+                    item.id === itemId ? { ...item, is_completed: isCompleted } : item
                 )
             }));
         } catch (err) {
-            console.log(err);
-            setAlertMessage('Failed to update song status. Please try again.');
+            showActionError(err, 'Failed to update song status. Please try again.');
         }
     };
 
     const handleDeleteItem = async (itemId) => {
         if (!isAdmin) return;
         try {
-            await deleteKaraokeItem(karaokeSession._id, itemId);
+            await deleteKaraokeItem(karaokeSession._id, itemId, adminToken).catch(err => {
+                if (err.statusCode !== 404) throw err; // 404: already gone, for example after a retry
+            });
             setKaraokeSession(prev => ({
                 ...prev,
                 items: prev.items.filter(item => item.id !== itemId)
             }));
         } catch (err) {
-            console.log(err);
-            setAlertMessage('Failed to delete song. Please try again.');
+            showActionError(err, 'Failed to delete song. Please try again.');
         }
     };
+
+    if (!username) {
+        return <NameForm onSubmit={(name) => {
+            cookieUtils.set('karaokeUsername', name);
+            setUsername(name);
+        }} />;
+    }
 
     if (loading) {
         return (
@@ -204,7 +287,7 @@ function KaraokePage() {
                                         <i className="bi bi-plus-circle me-2"></i>Add Song
                                     </button>
                                 </div>
-                                <AdminControls isAdmin={isAdmin} setIsAdmin={setIsAdmin} setShowAdminLogin={setShowAdminLogin} code={code} />
+                                <AdminControls isAdmin={isAdmin} onLogout={handleAdminLogout} setShowAdminLogin={setShowAdminLogin} />
                             </div>
                         </div>
                     </div>
@@ -306,7 +389,7 @@ function KaraokePage() {
                                         currentUsername={username || 'Anonymous'}
                                         isAdmin={isAdmin}
                                         isNextToPlay={isNextToPlay}
-                                        onToggleComplete={() => handleToggleComplete(item.id)}
+                                        onToggleComplete={() => handleToggleComplete(item.id, !item.is_completed)}
                                         onDelete={() => handleDeleteItem(item.id)}
                                     />
                                 );

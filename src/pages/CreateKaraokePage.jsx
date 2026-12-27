@@ -1,6 +1,8 @@
 import { useState, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { createSession } from '../api/karaokeRoutes.js';
+import { ApiError, idFor } from '../api/api.js';
+import CodeInput from '../components/CodeInput.jsx';
 
 function CreateKaraokePage() {
     const [title, setTitle] = useState('');
@@ -9,39 +11,8 @@ function CreateKaraokePage() {
     const [error, setError] = useState('');
     const navigate = useNavigate();
 
-    const [code, setCode] = useState(['', '', '', '', '', '']);
-    const inputRefs = useRef([]);
-
-    const handleInputChange = (index, value) => {
-        const numeric = value.replace(/[^0-9]/g, '');
-        if (numeric.length <= 1) {
-            const newCode = [...code];
-            newCode[index] = numeric;
-            setCode(newCode);
-            if (numeric && index < 5) {
-                inputRefs.current[index + 1]?.focus();
-            }
-        }
-    };
-
-    const handleKeyDown = (index, e) => {
-        if (e.key === 'Backspace' && !code[index] && index > 0) {
-            inputRefs.current[index - 1]?.focus();
-        }
-    };
-
-    const handlePaste = (e) => {
-        e.preventDefault();
-        const pastedText = e.clipboardData.getData('text').replace(/[^0-9]/g, '');
-        const newCode = [...code];
-        for (let i = 0; i < Math.min(pastedText.length, 6); i++) {
-            newCode[i] = pastedText[i];
-        }
-        setCode(newCode);
-        const nextEmptyIndex = newCode.findIndex(char => char === '');
-        const focusIndex = nextEmptyIndex === -1 ? 5 : Math.min(nextEmptyIndex, 5);
-        inputRefs.current[focusIndex]?.focus();
-    };
+    const [code, setCode] = useState('');
+    const pendingSession = useRef(null);
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -57,9 +28,8 @@ function CreateKaraokePage() {
         }
 
         // Added: Validate custom access code if provided
-        const fullCode = code.join('');
-        if (fullCode && fullCode.length !== 6) {
-            setError('Access code must be 6 characters');
+        if (code && code.length !== 6) {
+            setError('Access code must be 6 digits');
             return;
         }
 
@@ -67,8 +37,10 @@ function CreateKaraokePage() {
         setError('');
 
         try {
-            // Modified: Pass fullCode (or null) as access_code to createSession
-            const response = await createSession(title.trim(), adminPassword.trim(), fullCode || null);
+            // Modified: Pass code (or null) as access_code to createSession
+            const response = await createSession(
+                idFor(pendingSession, [title, adminPassword, code]), title.trim(), adminPassword.trim(), code || null
+            );
             // The API returns the session data in response.data with access_code
             if (response.data && response.data.access_code) {
                 navigate(`/access-karaoke/${response.data.access_code}`);
@@ -77,12 +49,9 @@ function CreateKaraokePage() {
                 navigate('/');
             }
         } catch (err) {
-            // Modified: Enhanced error handling for duplicate access code
-            if (err.message && err.message.toLowerCase().includes('already exists')) {
-                setError('Access code already exists');
-            } else {
-                setError('Failed to create session. Please try again.');
-            }
+            // These explain what the user can do (e.g. pick another code, or wait)
+            const explained = err instanceof ApiError && [0, 400, 429].includes(err.statusCode);
+            setError(explained ? err.message : 'Failed to create session. Please try again.');
             console.error('Error creating session:', err);
         } finally {
             setIsLoading(false);
@@ -143,49 +112,10 @@ function CreateKaraokePage() {
                         </div>
 
                         <div className="mb-4">
-                            <label className="form-label fw-semibold">
+                            <label className="form-label fw-semibold" htmlFor="accessCode">
                                 Custom access code (optional)
                             </label>
-                            <div
-                                className="d-flex justify-content-start gap-2 mb-2"
-                                onPaste={handlePaste}
-                                style={{ maxWidth: '300px' }}
-                            >
-                                {code.map((digit, index) => (
-                                    <input
-                                        key={index}
-                                        ref={el => inputRefs.current[index] = el}
-                                        type="number"
-                                        inputMode="numeric"
-                                        pattern="[0-9]*"
-                                        value={digit}
-                                        onChange={(e) => handleInputChange(index, e.target.value)}
-                                        onKeyDown={(e) => handleKeyDown(index, e)}
-                                        style={{
-                                            width: '40px',
-                                            height: '40px',
-                                            fontSize: '18px',
-                                            textAlign: 'center',
-                                            fontWeight: 'bold',
-                                            border: '2px solid #dee2e6',
-                                            borderRadius: '8px',
-                                            backgroundColor: digit ? '#f8f9fa' : 'white',
-                                            transition: 'all 0.2s ease',
-                                            boxShadow: '0 2px 4px rgba(0,0,0,0.1)'
-                                        }}
-                                        onFocus={(e) => {
-                                            e.target.style.borderColor = '#0d6efd';
-                                            e.target.style.boxShadow = '0 0 0 0.25rem rgba(13, 110, 253, 0.25)';
-                                        }}
-                                        onBlur={(e) => {
-                                            e.target.style.borderColor = '#dee2e6';
-                                            e.target.style.boxShadow = '0 2px 4px rgba(0,0,0,0.1)';
-                                        }}
-                                        maxLength={1}
-                                        disabled={isLoading}
-                                    />
-                                ))}
-                            </div>
+                            <CodeInput id="accessCode" value={code} onChange={setCode} disabled={isLoading} />
                             <div className="form-text">
                                 Leave empty to auto-generate a code
                             </div>
