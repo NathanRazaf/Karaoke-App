@@ -1,6 +1,7 @@
 import { useState, useRef } from 'react';
 import { useNavigate } from 'react-router';
 import { createSession } from '../api/karaokeRoutes.js';
+import { ApiError } from '../api/api.js';
 
 function CreateKaraokePage() {
     const [title, setTitle] = useState('');
@@ -77,12 +78,9 @@ function CreateKaraokePage() {
                 navigate('/');
             }
         } catch (err) {
-            // Modified: Enhanced error handling for duplicate access code
-            if (err.message && err.message.toLowerCase().includes('already exists')) {
-                setError('Access code already exists');
-            } else {
-                setError('Failed to create session. Please try again.');
-            }
+            // 400 and 429 explain what the user can do (e.g. pick another code, or wait)
+            const explained = err instanceof ApiError && [400, 429].includes(err.statusCode);
+            setError(explained ? err.message : 'Failed to create session. Please try again.');
             console.error('Error creating session:', err);
         } finally {
             setIsLoading(false);
