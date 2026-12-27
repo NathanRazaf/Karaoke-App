@@ -53,7 +53,7 @@ async function tryOnce(url, options) {
 
 // Repeats the request until the server answers. Only use it for requests that are safe to repeat:
 // ones that read, that set a fixed value, or that create something with an ID from idFor().
-export async function request(path, { method = 'GET', body, token, retry = true, base = API_BASE_URL } = {}) {
+export async function request(path, { method = 'GET', body, token, retry = true } = {}) {
     const options = {
         method,
         headers: {
@@ -74,8 +74,8 @@ export async function request(path, { method = 'GET', body, token, retry = true,
 
     try {
         for (;;) {
-            const answer = await tryOnce(base + path, options);
-            if (answer?.data.success || answer?.data.status === 'ok') return answer.data;
+            const answer = await tryOnce(API_BASE_URL + path, options);
+            if (answer?.data.success) return answer.data;
             if (answer) throw new ApiError(answer.data.error || `HTTP Error ${answer.status}`, answer.status);
             if (!retry || Date.now() - started > GIVE_UP_AFTER) {
                 throw new ApiError("The server isn't responding. Please check your connection and try again.", 0);
@@ -89,6 +89,6 @@ export async function request(path, { method = 'GET', body, token, retry = true,
     }
 }
 
-// Called as soon as anyone opens the site, so the server is up by the time they need it
-export const wakeServer = () =>
-    request('/health', { base: API_BASE_URL.replace(/\/api\/?$/, '') }).catch(() => {});
+// Called as soon as anyone opens the site, so the server is up by the time they need it. One silent try is
+// enough to wake it, and nobody is waiting for the answer. Not /health: some ad blockers block that.
+export const wakeServer = () => fetch(new URL('/', API_BASE_URL)).catch(() => {});
