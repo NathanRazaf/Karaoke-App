@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router';
 import KaraokeItem from '../components/KaraokePage/KaraokeItem.jsx';
-import { getSessionByCode } from "../api/karaokeRoutes.js";
+import { getSessionByCode, loginAsAdmin } from "../api/karaokeRoutes.js";
 import { createKaraokeItem, deleteKaraokeItem, toggleKaraokeItemCompletion } from "../api/karaokeItemRoutes.js";
 import { ApiError } from "../api/api.js";
 import SessionHeader from "../components/KaraokePage/SessionHeader.jsx";
@@ -35,7 +35,9 @@ function KaraokePage() {
     const [criticalError, setCriticalError] = useState(username ? null : 'Please set your username on the home page first');
     const [alertMessage, setAlertMessage] = useState('');
     const [showAddForm, setShowAddForm] = useState(false);
-    const [isAdmin, setIsAdmin] = useState(() => cookieUtils.get(`karaokeAdmin_${code}`) === 'true');
+    const tokenKey = `karaokeAdminToken_${code}`;
+    const [adminToken, setAdminToken] = useState(() => localStorage.getItem(tokenKey));
+    const isAdmin = Boolean(adminToken);
     const [showAdminLogin, setShowAdminLogin] = useState(false);
     const [adminPassword, setAdminPassword] = useState('');
     const [adminError, setAdminError] = useState('');
@@ -76,20 +78,36 @@ function KaraokePage() {
     }, [code]);
 
     // Handlers
-    const handleAdminLogin = (e) => {
+    const handleAdminLogout = () => {
+        localStorage.removeItem(tokenKey);
+        setAdminToken(null);
+    };
+
+    const showActionError = (err, fallback) => {
+        console.log(err);
+        if (err instanceof ApiError && err.statusCode === 401) {
+            handleAdminLogout();
+            setAlertMessage('Your admin login has expired. Please log in again.');
+        } else {
+            setAlertMessage(err instanceof ApiError && err.statusCode === 429 ? err.message : fallback);
+        }
+    };
+
+    const handleAdminLogin = async (e) => {
         e.preventDefault();
         if (!adminPassword.trim()) {
             setAdminError('Please enter the admin password');
             return;
         }
-        if (karaokeSession && adminPassword.trim() === karaokeSession.admin_password) {
-            setIsAdmin(true);
+        try {
+            const { data } = await loginAsAdmin(karaokeSession._id, adminPassword.trim());
+            localStorage.setItem(tokenKey, data.token);
+            setAdminToken(data.token);
             setShowAdminLogin(false);
             setAdminError('');
             setAdminPassword('');
-            cookieUtils.set(`karaokeAdmin_${code}`, 'true', 30);
-        } else {
-            setAdminError('Incorrect admin password');
+        } catch (err) {
+            setAdminError(err instanceof ApiError ? err.message : 'Login failed. Please try again.');
         }
     };
 
@@ -107,15 +125,14 @@ function KaraokePage() {
             setNewItem({ title: '', artist: '' });
             setShowAddForm(false);
         } catch (err) {
-            console.log(err);
-            setAlertMessage('Failed to add song. Please try again.');
+            showActionError(err, 'Failed to add song. Please try again.');
         }
     };
 
     const handleToggleComplete = async (itemId) => {
         if (!isAdmin) return;
         try {
-            await toggleKaraokeItemCompletion(karaokeSession._id, itemId);
+            await toggleKaraokeItemCompletion(karaokeSession._id, itemId, adminToken);
             setKaraokeSession(prev => ({
                 ...prev,
                 items: prev.items.map(item =>
@@ -123,22 +140,20 @@ function KaraokePage() {
                 )
             }));
         } catch (err) {
-            console.log(err);
-            setAlertMessage('Failed to update song status. Please try again.');
+            showActionError(err, 'Failed to update song status. Please try again.');
         }
     };
 
     const handleDeleteItem = async (itemId) => {
         if (!isAdmin) return;
         try {
-            await deleteKaraokeItem(karaokeSession._id, itemId);
+            await deleteKaraokeItem(karaokeSession._id, itemId, adminToken);
             setKaraokeSession(prev => ({
                 ...prev,
                 items: prev.items.filter(item => item.id !== itemId)
             }));
         } catch (err) {
-            console.log(err);
-            setAlertMessage('Failed to delete song. Please try again.');
+            showActionError(err, 'Failed to delete song. Please try again.');
         }
     };
 
@@ -194,7 +209,7 @@ function KaraokePage() {
                                         <i className="bi bi-plus-circle me-2"></i>Add Song
                                     </button>
                                 </div>
-                                <AdminControls isAdmin={isAdmin} setIsAdmin={setIsAdmin} setShowAdminLogin={setShowAdminLogin} code={code} />
+                                <AdminControls isAdmin={isAdmin} onLogout={handleAdminLogout} setShowAdminLogin={setShowAdminLogin} />
                             </div>
                         </div>
                     </div>

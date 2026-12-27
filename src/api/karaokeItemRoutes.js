@@ -1,4 +1,4 @@
-import {API_BASE_URL, handleApiResponse} from "./api.js";
+import {API_BASE_URL, adminHeaders, handleApiResponse} from "./api.js";
 
 export async function getKaraokeItems(sessionId) {
     const response = await fetch(`${API_BASE_URL}/sessions/${sessionId}/items`, {
@@ -34,35 +34,29 @@ export async function getKaraokeItem(sessionId, itemId) {
     return handleApiResponse(response);
 }
 
-export async function updateKaraokeItem(sessionId, itemId, username, video_url, title) {
+export async function updateKaraokeItem(sessionId, itemId, username, video_url, title, token) {
     const response = await fetch(`${API_BASE_URL}/sessions/${sessionId}/items/${itemId}`, {
         method: 'PUT',
-        headers: {
-            'Content-Type': 'application/json'
-        },
+        headers: adminHeaders(token),
         body: JSON.stringify({username, video_url, title})
     });
 
     return handleApiResponse(response);
 }
 
-export async function deleteKaraokeItem(sessionId, itemId) {
+export async function deleteKaraokeItem(sessionId, itemId, token) {
     const response = await fetch(`${API_BASE_URL}/sessions/${sessionId}/items/${itemId}`, {
         method: 'DELETE',
-        headers: {
-            'Content-Type': 'application/json'
-        }
+        headers: adminHeaders(token)
     });
 
     return handleApiResponse(response);
 }
 
-export async function toggleKaraokeItemCompletion(sessionId, itemId) {
+export async function toggleKaraokeItemCompletion(sessionId, itemId, token) {
     const response = await fetch(`${API_BASE_URL}/sessions/${sessionId}/items/${itemId}/toggle`, {
         method: 'PATCH',
-        headers: {
-            'Content-Type': 'application/json'
-        }
+        headers: adminHeaders(token)
     });
 
     return handleApiResponse(response);

@@ -1,5 +1,9 @@
 export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:5000/api';
 
+export function adminHeaders(token) {
+    return { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` };
+}
+
 export class ApiError extends Error {
     constructor(message, statusCode, serverMessage) {
         super(message);
