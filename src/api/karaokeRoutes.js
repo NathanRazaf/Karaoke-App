@@ -6,7 +6,7 @@ export const getSessionByCode = (code) =>
 export const getSession = (id) =>
     request(`/sessions/${id}`);
 
-// id comes from newId(), see request()
+// id comes from idFor(), see request()
 export const createSession = (id, title, admin_password, access_code = null) =>
     request('/sessions', { method: 'POST', body: { id, title, admin_password, ...(access_code && { access_code }) } });
 

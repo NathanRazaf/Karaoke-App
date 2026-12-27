@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router';
 import KaraokeItem from '../components/KaraokePage/KaraokeItem.jsx';
 import { getSession, getSessionByCode, loginAsAdmin } from "../api/karaokeRoutes.js";
 import { createKaraokeItem, deleteKaraokeItem, updateKaraokeItem } from "../api/karaokeItemRoutes.js";
-import { ApiError, newId } from "../api/api.js";
+import { ApiError, idFor } from "../api/api.js";
 import SessionHeader from "../components/KaraokePage/SessionHeader.jsx";
 import AddSongForm from "../components/KaraokePage/AddSongForm.jsx";
 import AdminControls from "../components/KaraokePage/AdminControls.jsx";
@@ -181,13 +181,10 @@ function KaraokePage() {
 
     const handleAddItem = async (song) => {
         setAlertMessage('');
-        // Pressing the button again after an error is still the same song, unless it was changed
-        const key = JSON.stringify(song);
-        if (pendingSong.current?.key !== key) pendingSong.current = { key, id: newId() };
         try {
             await createKaraokeItem(
                 karaokeSession._id,
-                pendingSong.current.id,
+                idFor(pendingSong, song),
                 username || 'Anonymous',
                 song
             );

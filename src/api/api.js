@@ -28,8 +28,16 @@ export const onWaitingChange = (listener) => {
 };
 
 // Whoever creates something picks its ID, so the server can tell a repeated request from a new one
-export const newId = () =>
+const newId = () =>
     Array.from(crypto.getRandomValues(new Uint8Array(12)), byte => byte.toString(16).padStart(2, '0')).join('');
+
+// Keeps the ID in a ref, so pressing the button again after an error still counts as the same request.
+// Changed content is a new request.
+export function idFor(ref, content) {
+    const key = JSON.stringify(content);
+    if (ref.current?.key !== key) ref.current = { key, id: newId() };
+    return ref.current.id;
+}
 
 // Returns null if the answer didn't come from our server: no connection, or Render's own "starting" page
 async function tryOnce(url, options) {
@@ -44,7 +52,7 @@ async function tryOnce(url, options) {
 }
 
 // Repeats the request until the server answers. Only use it for requests that are safe to repeat:
-// ones that read, that set a fixed value, or that create something with an ID from newId().
+// ones that read, that set a fixed value, or that create something with an ID from idFor().
 export async function request(path, { method = 'GET', body, token, retry = true, base = API_BASE_URL } = {}) {
     const options = {
         method,

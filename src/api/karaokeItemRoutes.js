@@ -6,7 +6,7 @@ export const getKaraokeItems = (sessionId) =>
 export const getKaraokeItem = (sessionId, itemId) =>
     request(`/sessions/${sessionId}/items/${itemId}`);
 
-// id comes from newId(), see request()
+// id comes from idFor(), see request()
 export const createKaraokeItem = (sessionId, id, username, song) =>
     request(`/sessions/${sessionId}/items`, { method: 'POST', body: { id, username, ...song } });
 

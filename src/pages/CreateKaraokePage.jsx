@@ -1,7 +1,7 @@
 import { useState, useRef } from 'react';
 import { useNavigate } from 'react-router';
 import { createSession } from '../api/karaokeRoutes.js';
-import { ApiError, newId } from '../api/api.js';
+import { ApiError, idFor } from '../api/api.js';
 import CodeInput from '../components/CodeInput.jsx';
 
 function CreateKaraokePage() {
@@ -12,7 +12,7 @@ function CreateKaraokePage() {
     const navigate = useNavigate();
 
     const [code, setCode] = useState('');
-    const sessionId = useRef(newId()); // stays the same when the button is pressed again after an error
+    const pendingSession = useRef(null);
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -38,7 +38,9 @@ function CreateKaraokePage() {
 
         try {
             // Modified: Pass code (or null) as access_code to createSession
-            const response = await createSession(sessionId.current, title.trim(), adminPassword.trim(), code || null);
+            const response = await createSession(
+                idFor(pendingSession, [title, adminPassword, code]), title.trim(), adminPassword.trim(), code || null
+            );
             // The API returns the session data in response.data with access_code
             if (response.data && response.data.access_code) {
                 navigate(`/access-karaoke/${response.data.access_code}`);
