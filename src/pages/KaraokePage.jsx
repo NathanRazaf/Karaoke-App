@@ -136,6 +136,7 @@ function KaraokePage() {
     };
 
     const handleAddItem = async (song) => {
+        setAlertMessage('');
         try {
             await createKaraokeItem(
                 karaokeSession._id,
