@@ -1,65 +1,20 @@
-import {API_BASE_URL, adminHeaders, handleApiResponse} from "./api.js";
+import { request } from "./api.js";
 
-export async function getSessionByCode(code) {
-    const response = await fetch(`${API_BASE_URL}/sessions/by-code/${code}`, {
-        method: 'GET',
-        headers: {
-            'Content-Type': 'application/json'
-        }
-    });
+export const getSessionByCode = (code) =>
+    request(`/sessions/by-code/${code}`);
 
-    return handleApiResponse(response);
-}
+export const getSession = (id) =>
+    request(`/sessions/${id}`);
 
-export async function getSession(id) {
-    const response = await fetch(`${API_BASE_URL}/sessions/${id}`);
+// id comes from newId(), see request()
+export const createSession = (id, title, admin_password, access_code = null) =>
+    request('/sessions', { method: 'POST', body: { id, title, admin_password, ...(access_code && { access_code }) } });
 
-    return handleApiResponse(response);
-}
+export const loginAsAdmin = (id, password) =>
+    request(`/sessions/${id}/login`, { method: 'POST', body: { password } });
 
-export async function createSession(title, admin_password, access_code = null) {
-    const response = await fetch(`${API_BASE_URL}/sessions`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-            title,
-            admin_password,
-            ...(access_code && { access_code })
-        })
-    });
+export const updateSession = (id, title, token) =>
+    request(`/sessions/${id}`, { method: 'PUT', body: { title }, token });
 
-    return handleApiResponse(response);
-}
-
-export async function loginAsAdmin(id, password) {
-    const response = await fetch(`${API_BASE_URL}/sessions/${id}/login`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({password})
-    });
-
-    return handleApiResponse(response);
-}
-
-export async function updateSession(id, title, token) {
-    const response = await fetch(`${API_BASE_URL}/sessions/${id}`, {
-        method: 'PUT',
-        headers: adminHeaders(token),
-        body: JSON.stringify({title})
-    });
-
-    return handleApiResponse(response);
-}
-
-export async function deleteSession(id, token) {
-    const response = await fetch(`${API_BASE_URL}/sessions/${id}`, {
-        method: 'DELETE',
-        headers: adminHeaders(token)
-    });
-
-    return handleApiResponse(response);
-}
+export const deleteSession = (id, token) =>
+    request(`/sessions/${id}`, { method: 'DELETE', token });

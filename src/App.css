@@ -1,3 +1,12 @@
 #root {
     font-family: 'Noto Sans', sans-serif;
 }
+
+.waking-notice {
+    position: fixed;
+    top: 0.75rem;
+    left: 50%;
+    z-index: 1080;
+    width: min(92vw, 32rem);
+    transform: translateX(-50%);
+}

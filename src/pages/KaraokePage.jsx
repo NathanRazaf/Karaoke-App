@@ -1,9 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router';
 import KaraokeItem from '../components/KaraokePage/KaraokeItem.jsx';
 import { getSession, getSessionByCode, loginAsAdmin } from "../api/karaokeRoutes.js";
-import { createKaraokeItem, deleteKaraokeItem, toggleKaraokeItemCompletion } from "../api/karaokeItemRoutes.js";
-import { ApiError } from "../api/api.js";
+import { createKaraokeItem, deleteKaraokeItem, updateKaraokeItem } from "../api/karaokeItemRoutes.js";
+import { ApiError, newId } from "../api/api.js";
 import SessionHeader from "../components/KaraokePage/SessionHeader.jsx";
 import AddSongForm from "../components/KaraokePage/AddSongForm.jsx";
 import AdminControls from "../components/KaraokePage/AdminControls.jsx";
@@ -44,6 +44,7 @@ function KaraokePage() {
     const [adminError, setAdminError] = useState('');
     const [showCompletedSongs, setShowCompletedSongs] = useState(false);
     const [newItem, setNewItem] = useState({ title: '', artist: '' });
+    const pendingSong = useRef(null);
 
     // Wrong codes are limited per network, so the code is only used to get in.
     // After that the session ID is used, including when the page is reloaded.
@@ -95,8 +96,18 @@ function KaraokePage() {
     const polling = Boolean(karaokeSession) && !criticalError;
     useEffect(() => {
         if (!polling) return;
-        const interval = setInterval(() => fetchData(true), 5000);
-        return () => clearInterval(interval);
+        // The next one starts after the last one finished, so they can't pile up on a sleeping server
+        let timer;
+        let stopped = false;
+        const refresh = async () => {
+            await fetchData(true);
+            if (!stopped) timer = setTimeout(refresh, 5000);
+        };
+        timer = setTimeout(refresh, 5000);
+        return () => {
+            stopped = true;
+            clearTimeout(timer);
+        };
     }, [code, polling]);
 
     // Handlers
@@ -112,7 +123,7 @@ function KaraokePage() {
             setAlertMessage('Your admin login has expired. Please log in again.');
         } else {
             // These explain what the user can do about it
-            const explained = err instanceof ApiError && [400, 404, 429, 503].includes(err.statusCode);
+            const explained = err instanceof ApiError && [0, 400, 404, 429, 503].includes(err.statusCode);
             setAlertMessage(explained ? err.message : fallback);
         }
     };
@@ -137,12 +148,17 @@ function KaraokePage() {
 
     const handleAddItem = async (song) => {
         setAlertMessage('');
+        // Pressing the button again after an error is still the same song, unless it was changed
+        const key = JSON.stringify(song);
+        if (pendingSong.current?.key !== key) pendingSong.current = { key, id: newId() };
         try {
             await createKaraokeItem(
                 karaokeSession._id,
+                pendingSong.current.id,
                 username || 'Anonymous',
                 song
             );
+            pendingSong.current = null;
             setLoading(true);
             await fetchData();
             setNewItem({ title: '', artist: '' });
@@ -152,14 +168,14 @@ function KaraokePage() {
         }
     };
 
-    const handleToggleComplete = async (itemId) => {
+    const handleToggleComplete = async (itemId, isCompleted) => {
         if (!isAdmin) return;
         try {
-            await toggleKaraokeItemCompletion(karaokeSession._id, itemId, adminToken);
+            await updateKaraokeItem(karaokeSession._id, itemId, { is_completed: isCompleted }, adminToken);
             setKaraokeSession(prev => ({
                 ...prev,
                 items: prev.items.map(item =>
-                    item.id === itemId ? { ...item, is_completed: !item.is_completed } : item
+                    item.id === itemId ? { ...item, is_completed: isCompleted } : item
                 )
             }));
         } catch (err) {
@@ -170,7 +186,9 @@ function KaraokePage() {
     const handleDeleteItem = async (itemId) => {
         if (!isAdmin) return;
         try {
-            await deleteKaraokeItem(karaokeSession._id, itemId, adminToken);
+            await deleteKaraokeItem(karaokeSession._id, itemId, adminToken).catch(err => {
+                if (err.statusCode !== 404) throw err; // 404: already gone, for example after a retry
+            });
             setKaraokeSession(prev => ({
                 ...prev,
                 items: prev.items.filter(item => item.id !== itemId)
@@ -334,7 +352,7 @@ function KaraokePage() {
                                         currentUsername={username || 'Anonymous'}
                                         isAdmin={isAdmin}
                                         isNextToPlay={isNextToPlay}
-                                        onToggleComplete={() => handleToggleComplete(item.id)}
+                                        onToggleComplete={() => handleToggleComplete(item.id, !item.is_completed)}
                                         onDelete={() => handleDeleteItem(item.id)}
                                     />
                                 );

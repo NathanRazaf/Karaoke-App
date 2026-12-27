@@ -1,7 +1,7 @@
 import { useState, useRef } from 'react';
 import { useNavigate } from 'react-router';
 import { createSession } from '../api/karaokeRoutes.js';
-import { ApiError } from '../api/api.js';
+import { ApiError, newId } from '../api/api.js';
 
 function CreateKaraokePage() {
     const [title, setTitle] = useState('');
@@ -12,6 +12,7 @@ function CreateKaraokePage() {
 
     const [code, setCode] = useState(['', '', '', '', '', '']);
     const inputRefs = useRef([]);
+    const sessionId = useRef(newId()); // stays the same when the button is pressed again after an error
 
     const handleInputChange = (index, value) => {
         const numeric = value.replace(/[^0-9]/g, '');
@@ -69,7 +70,7 @@ function CreateKaraokePage() {
 
         try {
             // Modified: Pass fullCode (or null) as access_code to createSession
-            const response = await createSession(title.trim(), adminPassword.trim(), fullCode || null);
+            const response = await createSession(sessionId.current, title.trim(), adminPassword.trim(), fullCode || null);
             // The API returns the session data in response.data with access_code
             if (response.data && response.data.access_code) {
                 navigate(`/access-karaoke/${response.data.access_code}`);
@@ -78,8 +79,8 @@ function CreateKaraokePage() {
                 navigate('/');
             }
         } catch (err) {
-            // 400 and 429 explain what the user can do (e.g. pick another code, or wait)
-            const explained = err instanceof ApiError && [400, 429].includes(err.statusCode);
+            // These explain what the user can do (e.g. pick another code, or wait)
+            const explained = err instanceof ApiError && [0, 400, 429].includes(err.statusCode);
             setError(explained ? err.message : 'Failed to create session. Please try again.');
             console.error('Error creating session:', err);
         } finally {
