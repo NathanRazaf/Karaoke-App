@@ -31,7 +31,7 @@ test('every error has a text', () => {
     for (const key of keys) assert.ok(texts[key], `"${key}" isn't in texts.js`);
 });
 
-test('no page has its own words', { todo: 'the old pages still do' }, () => {
+test('no page has its own words', () => {
     // Text between tags, and labels, must come from texts.js
     const own = [...source.matchAll(/>([^<>{}=;()]*[A-Za-zÀ-ÿ]{2}[^<>{}=;()]*)<\//g)].map(([, text]) => text.trim())
         .concat([...source.matchAll(/(?:placeholder|title|label)="([^"]+)"/g)].map(([, text]) => text));
