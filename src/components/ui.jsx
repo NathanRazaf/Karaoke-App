@@ -29,6 +29,11 @@ export const Alert = ({ title, children }) => (
     <div className="alert" role="alert"><AlertIcon /><div><strong>{title}</strong>{children && <span>{children}</span>}</div></div>
 );
 
+// What a field says about itself: its error, or else its hint
+const Below = ({ id, error, hint }) => (error || hint) && (
+    <div id={`${id}-hint`} className="hint">{error ? <InlineError>{error}</InlineError> : hint}</div>
+);
+
 export function TextField({ label, hint, error, ref, ...props }) {
     const id = useId();
     return (
@@ -36,7 +41,7 @@ export function TextField({ label, hint, error, ref, ...props }) {
             <label className="label" htmlFor={id}>{label}</label>
             <input type="text" {...props} ref={ref} id={id} className="input" aria-invalid={error ? true : undefined}
                 aria-describedby={`${id}-hint`} />
-            <div id={`${id}-hint`} className="hint">{error ? <InlineError>{error}</InlineError> : hint}</div>
+            <Below id={id} error={error} hint={hint} />
         </div>
     );
 }
@@ -50,10 +55,10 @@ export function PasswordField({ label, error, children, ...props }) {
             <label className="label" htmlFor={id}>{label}</label>
             <div className="password">
                 <input {...props} id={id} type={shown ? 'text' : 'password'} className="input" maxLength={50}
-                    aria-invalid={error ? true : undefined} aria-describedby={`${id}-error`} />
+                    aria-invalid={error ? true : undefined} aria-describedby={`${id}-hint`} />
                 <button type="button" aria-controls={id} onClick={() => setShown(!shown)}>{t(shown ? 'hide' : 'show')}</button>
             </div>
-            <div id={`${id}-error`}>{error && <InlineError>{error}</InlineError>}</div>
+            <Below id={id} error={error} />
             {children}
         </div>
     );
@@ -77,6 +82,7 @@ export function CodeField({ label, hint, error, value, onChange, children, ...pr
     const handleChange = (e) => {
         deleted.current = e.target.value.length < value.length;
         onChange(digits(e.target.value));
+        setAt(e.target.selectionStart);
     };
     const handleSelect = (e) => {
         const { selectionStart: start, selectionEnd: end } = e.target;
@@ -118,7 +124,7 @@ export function CodeField({ label, hint, error, value, onChange, children, ...pr
                     onFocus={(e) => setAt(e.target.selectionStart)} onBlur={() => setAt(null)}
                     aria-invalid={error ? true : undefined} aria-describedby={`${id}-hint`} />
             </div>
-            <div id={`${id}-hint`} className="hint">{error ? <InlineError>{error}</InlineError> : hint}</div>
+            <Below id={id} error={error} hint={hint} />
             {children}
         </div>
     );
@@ -273,7 +279,8 @@ export function Thumb({ url, large }) {
     const id = new URL(url).searchParams.get('v');
     return (
         <span className={`thumb ${large ? 'large' : ''}`} aria-hidden="true">
-            <img src={`https://i.ytimg.com/vi/${id}/mqdefault.jpg`} alt="" loading="lazy" />
+            <img src={`https://i.ytimg.com/vi/${id}/mqdefault.jpg`} alt="" loading="lazy"
+                onError={(e) => { e.target.hidden = true; }} />
         </span>
     );
 }

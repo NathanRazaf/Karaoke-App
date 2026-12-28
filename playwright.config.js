@@ -6,7 +6,8 @@ const python = process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python
 export default defineConfig({
     testDir: 'e2e',
     fullyParallel: true,
-    workers: 6,
+    workers: 5,
+    expect: { timeout: 10_000 }, // the first pages are slow while everything starts
     timeout: 30_000,
     use: { baseURL: 'http://127.0.0.1:4175', locale: 'en-CA' }, // add --trace on to look into a failure
     projects: [

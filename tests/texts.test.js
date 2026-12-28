@@ -18,7 +18,7 @@ test('every text exists in both languages', () => {
 });
 
 test('every text a page asks for exists', () => {
-    const used = [...source.matchAll(/\bt\(([^()]*?)[,)]/g)].flatMap(([, args]) => [...args.matchAll(/'(\w+)'/g)])
+    const used = [...source.matchAll(/\bt\(([^()]*?)[,)]/g)].flatMap(([, args]) => [...args.replace(/=== '\w+'/g, '').matchAll(/'(\w+)'/g)])
         .map(([, key]) => key);
     assert.ok(used.length > 10);
     for (const key of used) assert.ok(texts[key], `"${key}" isn't in texts.js`);
