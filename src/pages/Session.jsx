@@ -8,7 +8,8 @@ import { useSession } from '../useSession.js';
 import { BrandBar, Button, Ghosts } from '../components/ui.jsx';
 import { Spinner } from '../components/Icon.jsx';
 import AddSong from '../components/AddSong.jsx';
-import Queue, { Head } from '../components/Queue.jsx';
+import GuestQueue, { Head } from '../components/Queue.jsx';
+import HostQueue from '../components/HostQueue.jsx';
 import Share from '../components/Share.jsx';
 import { Toast } from '../components/Toast.jsx';
 import HostLogin from './HostLogin.jsx';
@@ -75,7 +76,9 @@ function OneSession({ code }) {
 
     return (
         <>
-            <Queue live={live} act={act} open={open} setToast={setToast} />
+            {token
+                ? <HostQueue live={live} act={act} open={open} setToast={setToast} />
+                : <GuestQueue live={live} open={open} />}
             {view === 'add' && (
                 <AddSong live={live} name={name} setName={setName} onClose={close} />
             )}

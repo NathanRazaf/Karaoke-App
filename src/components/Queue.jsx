@@ -109,11 +109,7 @@ export const Foot = ({ hostLogin }) => (
     <footer className="queue-foot"><YouTubeLogo /><LegalLinks hostLogin={hostLogin} /></footer>
 );
 
-export default function Queue({ live, open }) {
-    return <GuestQueue live={live} open={open} />;
-}
-
-function GuestQueue({ live, open }) {
+export default function GuestQueue({ live, open }) {
     const t = useTexts();
     const { session, staleSince } = live;
     const [showSung, setShowSung] = useState(false);
