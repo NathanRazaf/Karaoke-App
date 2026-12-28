@@ -104,3 +104,28 @@ test('nothing is wider than a small phone, in French', async ({ page }) => {
         await expectNoSideScroll(page);
     }
 });
+
+for (const [lang, privacy, terms, deleted] of [
+    ['en', 'Privacy Policy', 'Terms', '24 hours'], ['fr', 'Politique de confidentialité', 'Conditions d’utilisation', '24 heures']]) {
+    test(`Privacy and Terms, in ${lang}`, async ({ page }) => {
+        await page.addInitScript((value) => localStorage.setItem('karaokitLang', value), lang);
+        await page.goto('/');
+        await page.getByRole('main').getByRole('link', { name: privacy }).click();
+        await expect(page.getByRole('heading', { name: privacy, level: 1 })).toBeVisible();
+        await expect(page.getByText(deleted)).toBeVisible();
+        await expect(page.getByRole('link', { name: /Google/ })).toHaveAttribute('href', 'https://policies.google.com/privacy');
+        await expect(page.getByRole('link', { name: /@/ })).toHaveAttribute('href', /^mailto:/);
+        await expectAccessible(page);
+        await page.setViewportSize({ width: 320, height: 640 });
+        await expectNoSideScroll(page);
+        await page.getByRole('button', { name: lang === 'fr' ? 'Retour' : 'Back' }).click();
+        await expect(page).toHaveURL('/');
+
+        await page.goto('/terms');
+        await expect(page.getByRole('heading', { name: terms, level: 1 })).toBeVisible();
+        await expect(page.getByRole('link', { name: /YouTube/ })).toHaveAttribute('href', 'https://www.youtube.com/t/terms');
+        await expectAccessible(page);
+        await page.getByRole('link', { name: lang === 'fr' ? 'Retour' : 'Back' }).click();
+        await expect(page).toHaveURL('/');
+    });
+}

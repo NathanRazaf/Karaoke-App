@@ -239,7 +239,7 @@ export function BackBar({ title, to, onBack, wide }) {
 }
 
 // A text with links in it: {terms} becomes parts.terms
-const Rich = ({ text, parts }) =>
+export const Rich = ({ text, parts }) =>
     text.split(/\{(\w+)\}/).map((piece, i) => i % 2 ? <span key={i}>{parts[piece]}</span> : piece);
 
 export function Agree() {
