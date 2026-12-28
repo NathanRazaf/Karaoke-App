@@ -253,7 +253,7 @@ function Found({ found, songs, text, isLink, noSearch, picked, onPick, onSearch,
             <div className="more">
                 {known && <span>{t('notInList')}</span>}
                 <Button kind="quiet" onClick={onSearch}><Icon name="search" />{t('searchYoutube')}</Button>
-                {!known && <YouTubeLogo small />}
+                {!known && <YouTubeLogo />}
             </div>
         </>
     );
@@ -262,7 +262,7 @@ function Found({ found, songs, text, isLink, noSearch, picked, onPick, onSearch,
 function Options({ title, videos, picked, onPick }) {
     return (
         <>
-            <div className="add-title"><h2>{title}</h2><YouTubeLogo small /></div>
+            <div className="add-title"><h2>{title}</h2><YouTubeLogo /></div>
             <div className="options" role="radiogroup" aria-label={title}>
                 {videos.map(video => (
                     <label key={video.video_url} className="option">

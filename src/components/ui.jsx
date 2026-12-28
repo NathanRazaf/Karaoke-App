@@ -268,8 +268,8 @@ export function LegalLinks({ hostLogin }) {
 }
 
 // The official files, unmodified: https://developers.google.com/youtube/terms/branding-guidelines
-export const YouTubeLogo = ({ small }) => (
-    <a className={`youtube ${small ? 'small' : ''}`} href="https://www.youtube.com/" target="_blank" rel="noopener">
+export const YouTubeLogo = () => (
+    <a className="youtube" href="https://www.youtube.com/" target="_blank" rel="noopener">
         <img className="on-light" src={youtubeOnLight} alt="Developed with YouTube" />
         <img className="on-dark" src={youtubeOnDark} alt="Developed with YouTube" />
     </a>

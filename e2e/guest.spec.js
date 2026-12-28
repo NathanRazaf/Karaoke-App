@@ -184,3 +184,41 @@ test('nothing is wider than a small phone, in French', async ({ page, enter }) =
         await expectNoSideScroll(page);
     }
 });
+
+// https://developers.google.com/youtube/terms/branding-guidelines
+test('every YouTube logo is whole, big enough and links to YouTube', async ({ page, enter }) => {
+    const check = async (count) => {
+        const logos = page.locator('a.youtube:visible');
+        await expect(logos).toHaveCount(count);
+        for (const logo of await logos.all()) {
+            await expect(logo).toHaveAttribute('href', 'https://www.youtube.com/');
+            const [letters, spaces] = await logo.evaluate((link) => {
+                const image = [...link.querySelectorAll('img')].find(img => img.offsetWidth);
+                const [box, file] = [link.getBoundingClientRect(), image.getBoundingClientRect()];
+                // Where the letters are in the official file of 700 x 250: x 104 to 600, y 94 to 155.
+                // "YouTube" itself is 52 high.
+                const scale = file.width / 700;
+                return [52 * scale, [file.left + 104 * scale - box.left, box.right - file.left - 600 * scale,
+                    file.top + 94 * scale - box.top, box.bottom - file.top - 155 * scale, 250 * scale - file.height]];
+            });
+            expect(letters).toBeGreaterThanOrEqual(20);
+            const distorted = spaces.pop();
+            expect(Math.abs(distorted)).toBeLessThan(1);
+            for (const space of spaces) expect(space).toBeGreaterThanOrEqual(9);
+        }
+    };
+    await enter({ songs: SONGS });
+    await check(1);
+    await page.setViewportSize({ width: 320, height: 640 });
+    await check(1);
+    await page.getByRole('button', { name: 'Add a song' }).filter({ visible: true }).click();
+    const dialog = page.getByRole('dialog');
+    await field(page).fill('non je ne');
+    // The logo moves here from beside the search button once the suggestions are in
+    await expect(dialog.locator('.add-title a.youtube')).toBeVisible();
+    await check(await page.locator('a.youtube:visible').count());
+    await page.getByRole('button', { name: 'Search YouTube' }).click();
+    await expect(page.getByText('Pick a video')).toBeVisible();
+    await check(await page.locator('a.youtube:visible').count());
+    await expectNoSideScroll(page);
+});
