@@ -41,7 +41,7 @@ export function TextField({ label, hint, error, ref, ...props }) {
     );
 }
 
-export function PasswordField({ label, error, ...props }) {
+export function PasswordField({ label, error, children, ...props }) {
     const t = useTexts();
     const id = useId();
     const [shown, setShown] = useState(false);
@@ -54,6 +54,7 @@ export function PasswordField({ label, error, ...props }) {
                 <button type="button" aria-controls={id} onClick={() => setShown(!shown)}>{t(shown ? 'hide' : 'show')}</button>
             </div>
             <div id={`${id}-error`}>{error && <InlineError>{error}</InlineError>}</div>
+            {children}
         </div>
     );
 }
@@ -139,8 +140,8 @@ export function LanguageSwitch({ short }) {
     const t = useTexts();
     const { lang } = usePrefs();
     return <Switch label={t('language')} value={lang} onChange={(value) => setPrefs({ lang: value })} options={[
-        ['en', short ? 'EN' : 'English', { lang: 'en', 'aria-label': 'English' }],
-        ['fr', short ? 'FR' : 'Français', { lang: 'fr', 'aria-label': 'Français' }],
+        ['en', short ? 'EN' : 'English', { lang: 'en', 'aria-label': short && 'EN, English' }],
+        ['fr', short ? 'FR' : 'Français', { lang: 'fr', 'aria-label': short && 'FR, Français' }],
     ]} />;
 }
 

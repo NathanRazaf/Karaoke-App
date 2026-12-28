@@ -1,31 +1,29 @@
-import './App.css'
-import 'bootstrap/dist/css/bootstrap.min.css';
-import { useEffect } from 'react';
-import {BrowserRouter, Routes, Route, Navigate} from "react-router";
-import HomePage from "./pages/HomePage.jsx";
-import KaraokeCodePage from "./pages/KaraokeCodePage.jsx";
-import KaraokePage from "./pages/KaraokePage.jsx";
-import CreateKaraokePage from "./pages/CreateKaraokePage.jsx";
-import WakingNotice from "./components/WakingNotice.jsx";
-import { wakeServer } from "./api/api.js";
+import { lazy, Suspense, useEffect } from 'react';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
+import Create from './pages/Create.jsx';
+import Home from './pages/Home.jsx';
+import HostLogin from './pages/HostLogin.jsx';
+import Waking from './pages/Waking.jsx';
+import { wakeServer } from './server.js';
 
-function App() {
+const KaraokePage = lazy(() => import('./pages/KaraokePage.jsx'));
+
+export default function App() {
     useEffect(() => { wakeServer(); }, []);
 
     return (
         <BrowserRouter>
-            <WakingNotice />
-            <div className="bg-secondary-subtle">
-                <Routes>
-                    <Route path="/" element={<HomePage />} />
-                    <Route path="/access-karaoke" element={<KaraokeCodePage />} />
-                    <Route path="/access-karaoke/:code" element={<KaraokePage />} />
-                    <Route path="/create-karaoke" element={<CreateKaraokePage />} />
-                    <Route path="*" element={<Navigate to="/" replace />} />
-                </Routes>
-            </div>
+            <Waking>
+                <Suspense>
+                    <Routes>
+                        <Route path="/" element={<Home />} />
+                        <Route path="/create-karaoke" element={<Create />} />
+                        <Route path="/host" element={<HostLogin />} />
+                        <Route path="/access-karaoke/:code/:view?" element={<KaraokePage />} />
+                        <Route path="*" element={<Navigate to="/" replace />} />
+                    </Routes>
+                </Suspense>
+            </Waking>
         </BrowserRouter>
     );
 }
-
-export default App;
